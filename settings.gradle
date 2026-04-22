@@ -11,11 +11,34 @@ pluginManagement {
         gradlePluginPortal()
     }
 }
+
+plugins {
+    id 'com.gradleup.nmcp.settings' version '1.4.4'
+}
+
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()
         mavenCentral()
+    }
+}
+
+// Load Maven Central credentials from local.properties (never committed to VCS)
+def localProperties = new Properties()
+def localPropertiesFile = file('local.properties')
+if (localPropertiesFile.exists()) {
+    localPropertiesFile.withReader('UTF-8') { reader ->
+        localProperties.load(reader)
+    }
+}
+
+nmcpSettings {
+    centralPortal {
+        username = localProperties.getProperty('mavenCentralUsername') ?: ''
+        password = localProperties.getProperty('mavenCentralPassword') ?: ''
+        // Uploads to staging — you control the release manually from central.sonatype.com
+        publishingType = "USER_MANAGED"
     }
 }
 

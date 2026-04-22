@@ -1,7 +1,20 @@
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.kotlin.android)
+    id 'maven-publish'
+    id 'signing'
 }
+
+// Load signing credentials from local.properties (never committed to VCS)
+def localProperties = new Properties()
+def localPropertiesFile = rootProject.file('local.properties')
+if (localPropertiesFile.exists()) {
+    localPropertiesFile.withReader('UTF-8') { reader ->
+        localProperties.load(reader)
+    }
+}
+
+version = VERSION_NAME
 
 android {
     namespace 'com.vwo.sdk.fme.openfeature'
@@ -11,6 +24,7 @@ android {
 
     defaultConfig {
         minSdk 21
+        versionName VERSION_NAME
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         consumerProguardFiles "consumer-rules.pro"
@@ -18,7 +32,7 @@ android {
 
     buildTypes {
         release {
-            minifyEnabled false
+            minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
@@ -29,6 +43,71 @@ android {
     kotlinOptions {
         jvmTarget = '11'
     }
+    publishing {
+        singleVariant('release') {
+            withSourcesJar()
+            withJavadocJar()
+        }
+    }
+}
+
+afterEvaluate {
+    publishing {
+        publications {
+            release(MavenPublication) {
+                groupId = GROUP
+                artifactId = POM_ARTIFACT_ID
+                version = VERSION_NAME
+
+                from components.release
+
+                pom {
+                    name = POM_ARTIFACT_ID
+                    description = POM_DESCRIPTION
+                    url = POM_URL
+                    licenses {
+                        license {
+                            name = POM_LICENCE_NAME
+                            url = POM_LICENCE_URL
+                        }
+                    }
+                    developers {
+                        developer {
+                            id = localProperties.getProperty('POM_DEVELOPER_ID') ?: 'vwo-team'
+                            name = localProperties.getProperty('POM_DEVELOPER_NAME') ?: 'VWO Team'
+                            email = localProperties.getProperty('POM_DEVELOPER_EMAIL') ?: 'integration@vwo.com'
+                        }
+                    }
+                    scm {
+                        connection = POM_SCM_CONNECTION
+                        developerConnection = POM_SCM_DEV_CONNECTION
+                        url = POM_URL
+                    }
+                }
+            }
+        }
+        repositories {
+            maven {
+                name = 'localDeploy'
+                url = layout.buildDirectory.dir('staging-deploy')
+            }
+        }
+    }
+
+    signing {
+        def keyId = localProperties.getProperty('signing.keyId')
+
+        // Only sign when credentials are present (e.g. on CI or release builds)
+        required { keyId != null }
+
+        if (keyId) {
+            project.ext['signing.keyId'] = keyId
+            project.ext['signing.password'] = localProperties.getProperty('signing.password')
+            project.ext['signing.secretKeyRingFile'] = localProperties.getProperty('signing.secretKeyRingFile')
+        }
+
+        sign publishing.publications.release
+    }
 }
 
 dependencies {
@@ -36,10 +115,4 @@ dependencies {
     api "dev.openfeature:kotlin-sdk:0.6.2"
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.5.2")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.5.2")
-    /*implementation libs.androidx.core.ktx
-    implementation libs.androidx.appcompat
-    implementation libs.material
-    testImplementation libs.junit
-    androidTestImplementation libs.androidx.junit
-    androidTestImplementation libs.androidx.espresso.core*/
 }
