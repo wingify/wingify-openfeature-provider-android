@@ -4,3 +4,21 @@ plugins {
     alias(libs.plugins.kotlin.android) apply false
     alias(libs.plugins.android.library) apply false
 }
+
+task verifyArtifacts {
+    dependsOn ':fme-android-openfeature:publish'
+    doLast {
+        println "✅ Artifacts generated in: fme-android-openfeature/build/staging-deploy"
+        println "📋 Verify the following files before uploading:"
+        fileTree("fme-android-openfeature/build/staging-deploy").visit { element ->
+            if (element.file.name.endsWith('.aar') ||
+                element.file.name.endsWith('.pom') ||
+                element.file.name.endsWith('.jar') ||
+                element.file.name.endsWith('.asc')) {
+                println "   📄 ${element.relativePath}"
+            }
+        }
+        println "🚀 Run './gradlew publishAggregationToCentralPortal' to upload to Maven Central Portal"
+        println "📋 Then go to https://central.sonatype.com/publishing/deployments to manually publish"
+    }
+}

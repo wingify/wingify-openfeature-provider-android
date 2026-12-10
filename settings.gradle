@@ -35,8 +35,9 @@ if (localPropertiesFile.exists()) {
 
 nmcpSettings {
     centralPortal {
-        username = localProperties.getProperty('mavenCentralUsername') ?: ''
-        password = localProperties.getProperty('mavenCentralPassword') ?: ''
+        // CI exports MAVEN_CENTRAL_*; laptops use local.properties.
+        username = System.getenv('MAVEN_CENTRAL_USERNAME') ?: localProperties.getProperty('mavenCentralUsername') ?: ''
+        password = System.getenv('MAVEN_CENTRAL_PASSWORD') ?: localProperties.getProperty('mavenCentralPassword') ?: ''
         // Uploads to staging — you control the release manually from central.sonatype.com
         publishingType = "USER_MANAGED"
     }

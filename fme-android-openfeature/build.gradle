@@ -17,7 +17,7 @@ if (localPropertiesFile.exists()) {
 version = VERSION_NAME
 
 android {
-    namespace 'com.vwo.sdk.fme.openfeature'
+    namespace 'com.wingify.sdk.fme.openfeature'
     compileSdk {
         version = release(36)
     }
@@ -43,6 +43,9 @@ android {
     kotlinOptions {
         jvmTarget = '11'
     }
+    testOptions {
+        unitTests.returnDefaultValues = true
+    }
     publishing {
         singleVariant('release') {
             withSourcesJar()
@@ -62,7 +65,7 @@ afterEvaluate {
                 from components.release
 
                 pom {
-                    name = POM_ARTIFACT_ID
+                    name = POM_NAME
                     description = POM_DESCRIPTION
                     url = POM_URL
                     licenses {
@@ -73,8 +76,8 @@ afterEvaluate {
                     }
                     developers {
                         developer {
-                            id = localProperties.getProperty('POM_DEVELOPER_ID') ?: 'vwo-team'
-                            name = localProperties.getProperty('POM_DEVELOPER_NAME') ?: 'VWO Team'
+                            id = localProperties.getProperty('POM_DEVELOPER_ID') ?: 'wingify-team'
+                            name = localProperties.getProperty('POM_DEVELOPER_NAME') ?: 'Wingify Team'
                             email = localProperties.getProperty('POM_DEVELOPER_EMAIL') ?: 'integration@vwo.com'
                         }
                     }
@@ -94,25 +97,27 @@ afterEvaluate {
         }
     }
 
+    // CI has no secring: SIGNING_SECRET_KEY is the armored key, SIGNING_PASSWORD its passphrase.
     signing {
-        def keyId = localProperties.getProperty('signing.keyId')
-
-        // Only sign when credentials are present (e.g. on CI or release builds)
-        required { keyId != null }
-
-        if (keyId) {
-            project.ext['signing.keyId'] = keyId
-            project.ext['signing.password'] = localProperties.getProperty('signing.password')
-            project.ext['signing.secretKeyRingFile'] = localProperties.getProperty('signing.secretKeyRingFile')
+        def signingKey = System.getenv('SIGNING_SECRET_KEY')
+        def signingPassword = System.getenv('SIGNING_PASSWORD') ?: localProperties.getProperty('signing.password')
+        if (signingKey) {
+            useInMemoryPgpKeys(signingKey, signingPassword)
+        } else if (localProperties.getProperty('signing.keyId')) {
+            project.ext.'signing.keyId' = localProperties.getProperty('signing.keyId')
+            project.ext.'signing.password' = signingPassword
+            project.ext.'signing.secretKeyRingFile' = localProperties.getProperty('signing.secretKeyRingFile')
         }
+
+        required { signingKey || localProperties.getProperty('signing.keyId') }
 
         sign publishing.publications.release
     }
 }
 
 dependencies {
-    api "com.vwo.sdk:vwo-fme-android-sdk:1.13.1"
-    api "dev.openfeature:kotlin-sdk:0.6.2"
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.5.2")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.5.2")
+    api "com.wingify.sdk:wingify-fme-android-sdk:1.95.0"
+    api "dev.openfeature:kotlin-sdk:0.8.0"
+    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-core:1.7.3"
+    testImplementation libs.junit
 }
